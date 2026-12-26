@@ -401,3 +401,35 @@ if (typeof module !== 'undefined' && module.exports) {
 } else {
     window.Utils = Utils;
 }
+
+if (typeof document !== 'undefined' && !window.__qrStaffImeGuardInstalled) {
+    window.__qrStaffImeGuardInstalled = true;
+    let imeComposing = false;
+    let imeLastEndAt = 0;
+    const isImeActive = (e) => Boolean(
+        (e && (e.isComposing || e.keyCode === 229)) ||
+        imeComposing ||
+        (imeLastEndAt && Date.now() - imeLastEndAt < 120)
+    );
+    document.addEventListener('compositionstart', () => { imeComposing = true; }, true);
+    document.addEventListener('compositionend', () => {
+        imeComposing = false;
+        imeLastEndAt = Date.now();
+    }, true);
+    document.addEventListener('focusout', () => { imeComposing = false; }, true);
+    window.addEventListener('blur', () => { imeComposing = false; });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !isImeActive(e)) return;
+        const target = e.target;
+        if (!target || target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, true);
+    document.addEventListener('submit', (e) => {
+        if (isImeActive()) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+    }, true);
+}

@@ -98,18 +98,45 @@ class QRStaffApp {
             loginForm.addEventListener('submit', (e) => this.handleLogin(e));
         }
 
-        // Input enter key handling
-        document.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                const activeElement = document.activeElement;
-                if (activeElement && activeElement.form) {
-                    const submitBtn = activeElement.form.querySelector('button[type="submit"]');
-                    if (submitBtn && !submitBtn.disabled) {
-                        submitBtn.click();
-                    }
+        // Input enter key handling with CJK IME composition protection
+        let imeComposing = false;
+        let imeLastEndAt = 0;
+        const isImeActive = (e) => Boolean(
+            e?.isComposing ||
+            e?.keyCode === 229 ||
+            imeComposing ||
+            (imeLastEndAt && Date.now() - imeLastEndAt < 120)
+        );
+        document.addEventListener('compositionstart', () => { imeComposing = true; }, true);
+        document.addEventListener('compositionend', () => {
+            imeComposing = false;
+            imeLastEndAt = Date.now();
+        }, true);
+        document.addEventListener('focusout', () => { imeComposing = false; }, true);
+        document.addEventListener('submit', (e) => {
+            if (isImeActive()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
+        }, true);
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            if (isImeActive(e)) {
+                const target = e.target;
+                if (!target || target.tagName !== 'TEXTAREA') {
+                    e.preventDefault();
+                }
+                return;
+            }
+            const activeElement = document.activeElement;
+            if (activeElement && activeElement.form && activeElement.tagName !== 'TEXTAREA') {
+                const submitBtn = activeElement.form.querySelector('button[type="submit"]');
+                if (submitBtn && !submitBtn.disabled) {
+                    e.preventDefault();
+                    submitBtn.click();
                 }
             }
-        });
+        }, true);
     }
 
     /**
